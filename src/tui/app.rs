@@ -1206,6 +1206,22 @@ impl AppState {
         Some(Effect::core(account, Command::MarkRead(message)))
     }
 
+    /// Notes that the body of `message` could not be loaded, if it is the
+    /// one shown, so it can be asked for again.
+    pub fn body_failed(&mut self, message: &MessageId) {
+        if self.mail.header.is_none() && self.selected().is_some_and(|m| &m.id == message) {
+            self.reader.failed = true;
+        }
+    }
+
+    /// Asks again for the shown body that could not be loaded, once.
+    pub fn retry_body(&mut self) -> Option<Effect> {
+        if !std::mem::take(&mut self.reader.failed) || self.reader.body.is_some() {
+            return None;
+        }
+        self.selected().map(|m| self.load_body(m.id.clone()))
+    }
+
     /// Asks how to answer the invite in the selected message, if it is one.
     fn ask_how_to_answer(&mut self) {
         match (self.selected(), &self.reader.invite) {
@@ -1887,6 +1903,30 @@ Dear Charles,"
         assert_eq!(effect, Some(Effect::core(0, Command::MarkRead(m1.clone()))));
         assert!(app.mail.messages[0].is_read);
         assert_eq!(app.body_loaded(m1, "again".to_owned(), vec![]), None);
+    }
+
+    #[test]
+    fn a_body_that_failed_to_load_is_asked_for_again_after_a_sync() {
+        let mut app = in_message_list(&["m1", "m2"]);
+        assert_eq!(app.retry_body(), None, "nothing failed");
+
+        app.body_failed(&MessageId("m1".to_owned()));
+
+        assert!(app.reader.failed);
+        assert_eq!(app.retry_body(), load_body("m1"));
+        assert!(!app.reader.failed);
+        assert_eq!(app.retry_body(), None, "asked for once");
+    }
+
+    #[test]
+    fn a_failed_body_of_a_message_no_longer_shown_is_ignored() {
+        let mut app = in_message_list(&["m1", "m2"]);
+        app.update(Action::SelectNext);
+
+        app.body_failed(&MessageId("m1".to_owned()));
+
+        assert!(!app.reader.failed);
+        assert_eq!(app.retry_body(), None);
     }
 
     #[test]

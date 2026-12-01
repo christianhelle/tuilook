@@ -12,6 +12,9 @@ use crate::tui::{attachments::human_size, ui::shown, viewer::Viewer};
 pub struct Reader {
     /// The body, once core has loaded it.
     pub body: Option<String>,
+    /// Whether core could not load the body. It is asked for again after
+    /// the next sync.
+    pub failed: bool,
     /// The attached files, once core has loaded the body.
     pub attachments: Vec<Attachment>,
     /// What the message invites to, once core has said it does.
@@ -52,9 +55,17 @@ impl Reader {
         text.push(String::new());
         let body = self.body.as_deref().unwrap_or(&m.preview);
         text.extend(shown(body).lines().map(str::to_owned));
+        if self.body.is_none() && self.failed {
+            text.push(String::new());
+            text.push(FAILED_NOTE.to_owned());
+        }
         text
     }
 }
+
+/// Said under the preview when the body could not be loaded.
+const FAILED_NOTE: &str =
+    "[Only the preview could be loaded. The rest is tried again after the next sync.]";
 
 /// When an invite is for, in `zone`. An all-day one ends at midnight, so on
 /// the morning after its last day.
@@ -123,6 +134,16 @@ mod tests {
         reader.body = Some("Line one\nLine two".to_owned());
 
         assert_eq!(body_of(&reader), ["Line one", "Line two"]);
+    }
+
+    #[test]
+    fn a_body_that_failed_to_load_is_noted_under_the_preview() {
+        let reader = Reader {
+            failed: true,
+            ..Reader::default()
+        };
+
+        assert_eq!(body_of(&reader), ["Preview", "", FAILED_NOTE]);
     }
 
     #[test]

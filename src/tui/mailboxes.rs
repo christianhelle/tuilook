@@ -110,7 +110,7 @@ impl Mailboxes {
             Event::FoldersSynced => app.set_account_folders(account, store.folders()?),
             Event::SyncFinished => {
                 app.sync_finished(Instant::now());
-                None
+                app.retry_body()
             }
             Event::FolderSynced(id) => {
                 // Unread counts may have changed along with the messages.
@@ -146,8 +146,9 @@ impl Mailboxes {
                 text,
                 attachments,
             } => app.body_loaded(message, text, attachments),
-            Event::BodyFailed { error, .. } => {
-                show_error(app, account, error);
+            Event::BodyFailed { message, error } => {
+                app.body_failed(&message);
+                show_error(app, account, format!("could not load the message: {error}"));
                 None
             }
             Event::InviteLoaded { message, invite } => {
