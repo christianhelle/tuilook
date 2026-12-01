@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The reading pane no longer shows only a message's preview for a long time
   while a sync runs or after moving quickly through the list. The selected
   message's body now loads ahead of other work, and between folders of a sync.
+- A message whose body fails to load says so under its preview, and the body is
+  tried again when the next sync finishes.
 
 ## [0.1.8] - 2026-11-28
 
