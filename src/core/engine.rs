@@ -1,4 +1,7 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::{HashSet, VecDeque},
+    path::PathBuf,
+};
 
 use crate::model::{
     AppointmentDraft, AppointmentId, Attachment, BackendError, Draft, Event, FolderId, MailBackend,
@@ -100,29 +103,20 @@ pub enum Command {
 pub async fn run_engine(
     backend: impl MailBackend,
     mut store: Store,
-    mut commands: mpsc::UnboundedReceiver<Command>,
+    commands: mpsc::UnboundedReceiver<Command>,
     events: mpsc::Sender<Event>,
 ) {
-    while let Some(command) = commands.recv().await {
+    let mut inbox = Inbox {
+        commands,
+        waiting: VecDeque::new(),
+    };
+    while let Some(command) = inbox.next().await {
         let sent = match command {
-            Command::SyncAll => match sync_all(&backend, &mut store, &events).await {
+            Command::SyncAll => match sync_all(&backend, &mut store, &mut inbox, &events).await {
                 Ok(()) => events.send(Event::SyncFinished).await,
                 gone => gone,
             },
-            Command::LoadBody(message) => {
-                let event = match load_body(&backend, &mut store, &message).await {
-                    Ok((text, attachments)) => Event::BodyLoaded {
-                        message: message.clone(),
-                        text,
-                        attachments,
-                    },
-                    Err(e) => Event::Error(e.to_string()),
-                };
-                match events.send(event).await {
-                    Ok(()) => invite_loaded(&backend, &mut store, message, &events).await,
-                    gone => gone,
-                }
-            }
+            Command::LoadBody(message) => serve_body(&backend, &mut store, message, &events).await,
             Command::LoadOlder {
                 folder,
                 before,
@@ -216,6 +210,65 @@ pub async fn run_engine(
             return; // The UI has gone away.
         }
     }
+}
+
+/// The UI's commands, in the order sent, except that a body to show goes
+/// first: the reading pane shows only a preview until it comes. Only the
+/// latest body asked for is loaded, as the UI shows no other.
+struct Inbox {
+    commands: mpsc::UnboundedReceiver<Command>,
+    /// Commands received but not yet carried out, bodies aside.
+    waiting: VecDeque<Command>,
+}
+
+impl Inbox {
+    /// The next command to carry out, or `None` once the UI has gone.
+    async fn next(&mut self) -> Option<Command> {
+        if self.waiting.is_empty() {
+            let command = self.commands.recv().await?;
+            self.waiting.push_back(command);
+        }
+        match self.body_wanted() {
+            Some(message) => Some(Command::LoadBody(message)),
+            None => self.waiting.pop_front(),
+        }
+    }
+
+    /// The latest body asked for and not loaded yet, if any. Takes in what
+    /// the UI has sent so far, without waiting for more.
+    fn body_wanted(&mut self) -> Option<MessageId> {
+        while let Ok(command) = self.commands.try_recv() {
+            self.waiting.push_back(command);
+        }
+        let mut wanted = None;
+        self.waiting.retain(|command| match command {
+            Command::LoadBody(message) => {
+                wanted = Some(message.clone());
+                false
+            }
+            _ => true,
+        });
+        wanted
+    }
+}
+
+/// Loads and reports a message's body, then its invite, if it is one.
+async fn serve_body(
+    backend: &impl MailBackend,
+    store: &mut Store,
+    message: MessageId,
+    events: &mpsc::Sender<Event>,
+) -> Result<(), mpsc::error::SendError<Event>> {
+    let event = match load_body(backend, store, &message).await {
+        Ok((text, attachments)) => Event::BodyLoaded {
+            message: message.clone(),
+            text,
+            attachments,
+        },
+        Err(e) => Event::Error(e.to_string()),
+    };
+    events.send(event).await?;
+    invite_loaded(backend, store, message, events).await
 }
 
 /// Reports the invite `message` is, if it is one. Not knowing is no failure:
@@ -403,9 +456,12 @@ async fn send(
     Ok(())
 }
 
+/// Syncs the folder tree, then each folder, loading any body the UI asks
+/// for in between so it does not wait for the whole sync.
 async fn sync_all(
     backend: &impl MailBackend,
     store: &mut Store,
+    inbox: &mut Inbox,
     events: &mpsc::Sender<Event>,
 ) -> Result<(), mpsc::error::SendError<Event>> {
     if let Err(e) = sync_folders(backend, store).await {
@@ -417,6 +473,9 @@ async fn sync_all(
         Err(e) => return events.send(Event::Error(e.to_string())).await,
     };
     for folder in folders {
+        if let Some(message) = inbox.body_wanted() {
+            serve_body(backend, store, message, events).await?;
+        }
         let event = match sync_messages(backend, store, &folder.id).await {
             Ok(()) => Event::FolderSynced(folder.id),
             Err(e) => Event::Error(e.to_string()),

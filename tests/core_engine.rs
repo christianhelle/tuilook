@@ -1269,3 +1269,93 @@ async fn the_demo_has_an_invite_that_stays_answered() {
     let answered = backend.invite(&id).await.unwrap().unwrap();
     assert_eq!(answered.answer, Some(Rsvp::Accept));
 }
+
+/// A synced core with mail m1 and m2 in two folders, whose events wait for
+/// the UI one at a time, so a sync can be caught halfway.
+async fn start_with_two_folders() -> (mpsc::UnboundedSender<Command>, mpsc::Receiver<Event>) {
+    let body = |id: &str| {
+        let body = Body {
+            content_type: BodyType::Text,
+            content: id.to_owned(),
+        };
+        (MessageId(id.to_owned()), body)
+    };
+    let backend = FakeBackend {
+        folders: vec![folder("a"), folder("b")],
+        messages: [
+            (
+                FolderId("a".to_owned()),
+                vec![tuilook::core::fake::message("m1")],
+            ),
+            (
+                FolderId("b".to_owned()),
+                vec![tuilook::core::fake::message("m2")],
+            ),
+        ]
+        .into(),
+        bodies: [body("m1"), body("m2")].into(),
+        ..Default::default()
+    };
+    let (commands, command_rx) = mpsc::unbounded_channel();
+    let (event_tx, mut events) = mpsc::channel(1);
+    let store = Store::open_in_memory().unwrap();
+    tokio::spawn(run_engine(backend, store, command_rx, event_tx));
+    commands.send(Command::SyncAll).unwrap();
+    while next(&mut events).await != Some(Event::SyncFinished) {}
+    (commands, events)
+}
+
+fn text_loaded(id: &str) -> Option<Event> {
+    Some(Event::BodyLoaded {
+        message: MessageId(id.to_owned()),
+        text: id.to_owned(),
+        attachments: vec![],
+    })
+}
+
+#[tokio::test]
+async fn only_the_latest_body_asked_for_loads_and_it_goes_before_waiting_work() {
+    let (commands, mut events) = start_with_two_folders().await;
+
+    commands.send(Command::SyncAll).unwrap();
+    commands
+        .send(Command::LoadBody(MessageId("m1".to_owned())))
+        .unwrap();
+    commands
+        .send(Command::LoadBody(MessageId("m2".to_owned())))
+        .unwrap();
+
+    assert_eq!(next(&mut events).await, text_loaded("m2"));
+    assert_eq!(next(&mut events).await, Some(Event::FoldersSynced));
+    assert_eq!(
+        next(&mut events).await,
+        Some(Event::FolderSynced(FolderId("a".to_owned())))
+    );
+    assert_eq!(
+        next(&mut events).await,
+        Some(Event::FolderSynced(FolderId("b".to_owned())))
+    );
+    assert_eq!(next(&mut events).await, Some(Event::SyncFinished));
+}
+
+#[tokio::test]
+async fn a_body_asked_for_during_a_sync_loads_before_the_next_folder() {
+    let (commands, mut events) = start_with_two_folders().await;
+    commands.send(Command::SyncAll).unwrap();
+    assert_eq!(next(&mut events).await, Some(Event::FoldersSynced));
+
+    commands
+        .send(Command::LoadBody(MessageId("m1".to_owned())))
+        .unwrap();
+
+    assert_eq!(
+        next(&mut events).await,
+        Some(Event::FolderSynced(FolderId("a".to_owned())))
+    );
+    assert_eq!(next(&mut events).await, text_loaded("m1"));
+    assert_eq!(
+        next(&mut events).await,
+        Some(Event::FolderSynced(FolderId("b".to_owned())))
+    );
+    assert_eq!(next(&mut events).await, Some(Event::SyncFinished));
+}
