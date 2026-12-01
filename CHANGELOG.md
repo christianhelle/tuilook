@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-02
+
 ### Fixed
 
 - The reading pane no longer shows only a message's preview for a long time
@@ -312,7 +314,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variation selectors) that newsletters pad their previews with, and tabs
   show as spaces.
 
-[Unreleased]: https://github.com/christianhelle/tuilook/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/christianhelle/tuilook/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/christianhelle/tuilook/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/christianhelle/tuilook/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/christianhelle/tuilook/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/christianhelle/tuilook/compare/v0.1.5...v0.1.6
