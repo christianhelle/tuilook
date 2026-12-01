@@ -265,7 +265,10 @@ async fn serve_body(
             text,
             attachments,
         },
-        Err(e) => Event::Error(e.to_string()),
+        Err(e) => Event::BodyFailed {
+            message: message.clone(),
+            error: e.to_string(),
+        },
     };
     events.send(event).await?;
     invite_loaded(backend, store, message, events).await

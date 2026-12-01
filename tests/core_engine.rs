@@ -1359,3 +1359,20 @@ async fn a_body_asked_for_during_a_sync_loads_before_the_next_folder() {
     );
     assert_eq!(next(&mut events).await, Some(Event::SyncFinished));
 }
+
+#[tokio::test]
+async fn a_body_that_cannot_load_says_which_message_it_was() {
+    let (commands, mut events) = start_with_two_folders().await;
+
+    commands
+        .send(Command::LoadBody(MessageId("m3".to_owned())))
+        .unwrap();
+
+    assert_eq!(
+        next(&mut events).await,
+        Some(Event::BodyFailed {
+            message: MessageId("m3".to_owned()),
+            error: "no body for m3".to_owned(),
+        })
+    );
+}

@@ -99,6 +99,11 @@ pub enum Event {
         text: String,
         attachments: Vec<Attachment>,
     },
+    /// The body of `message` could not be loaded, and why.
+    BodyFailed {
+        message: MessageId,
+        error: String,
+    },
     /// The message whose body was just loaded is this invite.
     InviteLoaded {
         message: MessageId,

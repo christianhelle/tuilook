@@ -146,6 +146,10 @@ impl Mailboxes {
                 text,
                 attachments,
             } => app.body_loaded(message, text, attachments),
+            Event::BodyFailed { error, .. } => {
+                show_error(app, account, error);
+                None
+            }
             Event::InviteLoaded { message, invite } => {
                 app.invite_loaded(message, *invite);
                 None
