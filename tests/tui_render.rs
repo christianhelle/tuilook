@@ -298,7 +298,7 @@ fn a_scrolled_reading_pane_starts_further_down() {
 fn shows_thumb(screen: &str, column: usize) -> bool {
     screen
         .lines()
-        .any(|line| line.chars().nth(column + 1) == Some('█'))
+        .any(|line| line.chars().nth(column + 1) == Some('▐'))
 }
 
 #[test]

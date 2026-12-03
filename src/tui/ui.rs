@@ -1757,7 +1757,8 @@ fn draw_scrollbar(frame: &mut Frame, area: Rect, total: usize, offset: usize) {
     let bar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
         .begin_symbol(None)
         .end_symbol(None)
-        .track_symbol(None);
+        .track_symbol(None)
+        .thumb_symbol("▐");
     frame.render_stateful_widget(bar, area, &mut scrollbar);
 }
 
