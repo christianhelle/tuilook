@@ -1868,6 +1868,13 @@ fn draw_reader(frame: &mut Frame, app: &AppState, area: Rect) {
     let scroll = (app.reader.scroll.try_into().unwrap_or(u16::MAX), 0);
     frame.render_widget(reader_numbers(app, body.width).scroll(scroll), gutter);
     frame.render_widget(text.scroll(scroll), body);
+    let total = app.reader_rows_at(body.width).iter().sum();
+    draw_scrollbar(
+        frame,
+        area.inner(Margin::new(0, 1)),
+        total,
+        app.reader.scroll,
+    );
 }
 
 /// Where the line numbers and the text go inside the reading pane's border.

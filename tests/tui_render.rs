@@ -341,6 +341,24 @@ fn messages_that_fit_show_no_scrollbar() {
 }
 
 #[test]
+fn a_long_body_shows_a_scrollbar_on_the_reading_border() {
+    let mut app = sample_app();
+    let body: Vec<String> = (1..=40).map(|i| format!("Line {i}")).collect();
+    app.body_loaded(MessageId("m1".to_owned()), body.join("\n"), vec![]);
+
+    let screen = render(&app);
+
+    assert!(shows_thumb(&screen, 89), "{screen}");
+}
+
+#[test]
+fn a_body_that_fits_shows_no_scrollbar() {
+    let screen = render(&sample_app());
+
+    assert!(!shows_thumb(&screen, 89), "{screen}");
+}
+
+#[test]
 fn viewport_measures_what_each_pane_can_show() {
     let mut app = sample_app();
     let long_line = "word ".repeat(20); // 100 columns: four rows at 30 wide
