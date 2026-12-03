@@ -1632,13 +1632,13 @@ fn pane_block(app: &AppState, pane: Pane, title: &str) -> Block<'static> {
 }
 
 fn section_block(focused: bool, title: &str) -> Block<'static> {
-    let border = if focused {
-        BorderType::Thick
+    let colour = if focused {
+        Color::Cyan
     } else {
-        BorderType::Plain
+        Color::DarkGray
     };
     Block::bordered()
-        .border_type(border)
+        .border_style(Style::new().fg(colour))
         .title(format!(" {title} "))
 }
 

@@ -154,12 +154,29 @@ fn pinned_mail_shows_a_pin_right_of_its_flag() {
 }
 
 #[test]
-fn focused_pane_has_a_thick_border() {
+fn focused_pane_has_a_thin_border() {
     let mut app = sample_app();
     app.focus = Pane::Messages;
     app.update(tuilook::model::Action::SelectNext);
 
     insta::assert_snapshot!(render(&app));
+}
+
+#[test]
+fn the_focused_pane_border_is_coloured() {
+    let mut app = sample_app();
+    app.focus = Pane::Messages;
+    app.update(tuilook::model::Action::SelectNext);
+    let mut terminal = Terminal::new(TestBackend::new(90, 12)).unwrap();
+    terminal.draw(|frame| ui::draw(frame, &app)).unwrap();
+    let buffer = terminal.backend().buffer();
+
+    let focused = &buffer[(18, 0)];
+    assert_eq!(focused.symbol(), "┌");
+    assert_eq!(focused.fg, ratatui::style::Color::Cyan);
+    let unfocused = &buffer[(0, 0)];
+    assert_eq!(unfocused.symbol(), "┌");
+    assert_eq!(unfocused.fg, ratatui::style::Color::DarkGray);
 }
 
 #[test]
