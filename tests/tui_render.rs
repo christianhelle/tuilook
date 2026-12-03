@@ -293,6 +293,33 @@ fn a_scrolled_reading_pane_starts_further_down() {
     insta::assert_snapshot!(render(&app));
 }
 
+/// Whether a scrollbar's thumb is drawn in `column` of the rendered screen.
+/// Each line is quoted, so the column is one further in.
+fn shows_thumb(screen: &str, column: usize) -> bool {
+    screen
+        .lines()
+        .any(|line| line.chars().nth(column + 1) == Some('█'))
+}
+
+#[test]
+fn more_folders_than_fit_show_a_scrollbar_on_the_folder_border() {
+    let mut app = sample_app();
+    app.folder_pane.folders = (0..40)
+        .map(|i| folder(&format!("f{i}"), &format!("Folder {i}"), None, 0))
+        .collect();
+
+    let screen = render(&app);
+
+    assert!(shows_thumb(&screen, 17), "{screen}");
+}
+
+#[test]
+fn folders_that_fit_show_no_scrollbar() {
+    let screen = render(&sample_app());
+
+    assert!(!shows_thumb(&screen, 17), "{screen}");
+}
+
 #[test]
 fn viewport_measures_what_each_pane_can_show() {
     let mut app = sample_app();

@@ -3,10 +3,13 @@
 use crate::model::{Appointment, ComposeKind, Invite, Message, folder_depths};
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Position, Rect},
+    layout::{Constraint, Layout, Margin, Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap},
+    widgets::{
+        Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Scrollbar,
+        ScrollbarOrientation, ScrollbarState, Wrap,
+    },
 };
 
 use crate::tui::{
@@ -1732,6 +1735,30 @@ fn draw_folder_rows(
     let selected = rows.iter().position(|&i| i == app.folder_pane.selected);
     let mut state = ListState::default().with_selected(selected);
     frame.render_stateful_widget(list, area, &mut state);
+    draw_scrollbar(
+        frame,
+        area.inner(Margin::new(0, 1)),
+        rows.len(),
+        state.offset(),
+    );
+}
+
+/// Draws a scrollbar thumb on the right border of `area`, the rows that show
+/// `total` lines from `offset` on, when they do not all fit.
+fn draw_scrollbar(frame: &mut Frame, area: Rect, total: usize, offset: usize) {
+    let viewport = usize::from(area.height);
+    if total <= viewport {
+        return;
+    }
+    // One position for each offset the rows can scroll to.
+    let mut scrollbar = ScrollbarState::new(total - viewport + 1)
+        .position(offset)
+        .viewport_content_length(viewport);
+    let bar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+        .begin_symbol(None)
+        .end_symbol(None)
+        .track_symbol(None);
+    frame.render_stateful_widget(bar, area, &mut scrollbar);
 }
 
 fn draw_messages(frame: &mut Frame, app: &AppState, area: Rect) {
