@@ -321,6 +321,26 @@ fn folders_that_fit_show_no_scrollbar() {
 }
 
 #[test]
+fn more_messages_than_fit_show_a_scrollbar_on_the_message_border() {
+    let mut app = sample_app();
+    let messages = (0..40)
+        .map(|i| message(&format!("m{i}"), "Ada", "Subject", ""))
+        .collect();
+    app.set_messages(messages);
+
+    let screen = render(&app);
+
+    assert!(shows_thumb(&screen, 53), "{screen}");
+}
+
+#[test]
+fn messages_that_fit_show_no_scrollbar() {
+    let screen = render(&sample_app());
+
+    assert!(!shows_thumb(&screen, 53), "{screen}");
+}
+
+#[test]
 fn viewport_measures_what_each_pane_can_show() {
     let mut app = sample_app();
     let long_line = "word ".repeat(20); // 100 columns: four rows at 30 wide

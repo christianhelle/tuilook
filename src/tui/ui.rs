@@ -1833,6 +1833,12 @@ fn draw_messages(frame: &mut Frame, app: &AppState, area: Rect) {
     let list = List::new(items).block(block).highlight_symbol("> ");
     let mut state = ListState::default().with_selected(app.selected_row(&rows));
     frame.render_stateful_widget(list, area, &mut state);
+    draw_scrollbar(
+        frame,
+        area.inner(Margin::new(0, 1)),
+        rows.len(),
+        state.offset(),
+    );
 }
 
 /// Where a search result is: its folder, and its account when there are
