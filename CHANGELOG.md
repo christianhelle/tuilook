@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A scrollbar on the right border of the folder panes, the message list and the
+  reading pane shows how far through the content you are, and how much is left,
+  whenever it does not all fit.
+
 ## [0.1.9] - 2026-12-02
 
 ### Fixed
